@@ -7,9 +7,9 @@ function Dashboard() {
   const tasks = getTasks();
 
   // TODO: Compute total, pending, and completed counts dynamically from stored tasks
-  const totalTasksCount = 12;
-  const pendingTasksCount = 8;
-  const completedTasksCount = 4;
+const totalTasksCount = tasks.length;
+const pendingTasksCount = tasks.filter(t => t.status === 'pending').length;
+const completedTasksCount = tasks.filter(t => t.status === 'completed').length;
 
   // Show a basic slice of tasks on the dashboard
   const recentTasks = tasks.slice(0, 5);
