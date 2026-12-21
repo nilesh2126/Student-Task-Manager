@@ -1,54 +1,108 @@
 import { Link } from 'react-router-dom';
-import { Calendar, CheckCircle2, Clock, Tag, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Calendar, Check, RotateCcw, Trash2 } from 'lucide-react';
+import { useTasks } from '../context/TaskContext';
+import StatusBadge from './StatusBadge';
+import CategoryBadge from './CategoryBadge';
+import PriorityBadge from './PriorityBadge';
+import {
+  formatShortDate,
+  getLocalTodayISO,
+  getRelativeDueLabel,
+  isTaskDueToday,
+  isTaskOverdue,
+} from '../utils/taskHelpers';
 
-function TaskCard({ task }) {
+function TaskCard({ task, showReopenLabel = false }) {
+  const { toggleStatus, removeTask, requestConfirm } = useTasks();
+  const todayISO = getLocalTodayISO();
   const isCompleted = task.status === 'completed';
+  const overdue = isTaskOverdue(task, todayISO);
+  const dueToday = isTaskDueToday(task, todayISO);
+  const relativeDue = getRelativeDueLabel(task, todayISO);
 
   const handleToggleStatus = () => {
-    // TODO: Implement task completion status update and persist to LocalStorage
-    alert(`TODO: Mark "${task.title}" as ${isCompleted ? 'pending' : 'completed'}.`);
+    toggleStatus(task.id);
   };
 
   const handleDelete = () => {
-    // TODO: Implement task deletion with confirmation and LocalStorage update
-    alert(`TODO: Delete task "${task.title}" (${task.id}).`);
+    requestConfirm({
+      title: 'Delete task?',
+      message: `This will permanently remove "${task.title}" from your local workspace. This action cannot be undone.`,
+      confirmLabel: 'Delete Task',
+      tone: 'danger',
+      onConfirm: () => removeTask(task.id, task.title),
+    });
   };
 
+  const rowClasses = ['task-row'];
+  if (isCompleted) rowClasses.push('is-completed');
+  if (overdue) rowClasses.push('is-overdue');
+
   return (
-    <div className="task-card">
-      <div className="task-card-header">
-        <h3 className="task-title">
-          <Link to={`/tasks/${task.id}`}>{task.title}</Link>
-        </h3>
-        <span className={`status-badge ${isCompleted ? 'status-completed' : 'status-pending'}`}>
-          {isCompleted ? <CheckCircle2 size={14} /> : <Clock size={14} />}
-          {task.status}
-        </span>
+    <article className={rowClasses.join(' ')}>
+      <button
+        type="button"
+        className={`task-check-btn${isCompleted ? ' is-checked' : ''}`}
+        onClick={handleToggleStatus}
+        aria-label={isCompleted ? `Mark "${task.title}" as pending` : `Mark "${task.title}" as completed`}
+        title={isCompleted ? 'Mark as pending' : 'Mark as completed'}
+      >
+        {isCompleted && <Check size={13} strokeWidth={3} />}
+      </button>
+
+      <div className="task-row-body">
+        <div className="task-row-top">
+          <h3 className="task-title">
+            <Link to={`/tasks/${task.id}`}>{task.title}</Link>
+          </h3>
+          <StatusBadge status={task.status} overdue={overdue} />
+        </div>
+
+        {task.description && <p className="task-description">{task.description}</p>}
+
+        <div className="task-meta">
+          <CategoryBadge category={task.category} />
+          <PriorityBadge priority={task.priority} />
+          <span
+            className={`meta-item${overdue ? ' is-overdue' : dueToday ? ' is-today' : ''}`}
+          >
+            <Calendar size={13} strokeWidth={1.9} />
+            {formatShortDate(task.dueDate)}
+            {!isCompleted && ` · ${relativeDue}`}
+          </span>
+        </div>
       </div>
 
-      <p className="task-description">{task.description}</p>
-
-      <div className="task-meta">
-        <span>
-          <Tag size={14} /> {task.category}
-        </span>
-        <span>
-          <Calendar size={14} /> Due: {task.dueDate}
-        </span>
-      </div>
-
-      <div className="task-actions">
-        <Link to={`/tasks/${task.id}`} className="btn-link">
-          View Details
+      <div className="task-row-actions">
+        {showReopenLabel && isCompleted && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleToggleStatus}
+          >
+            <RotateCcw size={13} />
+            Reopen
+          </button>
+        )}
+        <Link
+          to={`/tasks/${task.id}`}
+          className="icon-btn"
+          aria-label={`View details for ${task.title}`}
+          title="View details"
+        >
+          <ArrowUpRight size={16} strokeWidth={1.9} />
         </Link>
-        <button type="button" onClick={handleToggleStatus} className="btn-basic">
-          {isCompleted ? 'Mark Pending' : 'Mark Completed'}
-        </button>
-        <button type="button" onClick={handleDelete} className="btn-basic btn-danger">
-          <Trash2 size={14} /> Delete
+        <button
+          type="button"
+          className="icon-btn is-danger"
+          onClick={handleDelete}
+          aria-label={`Delete ${task.title}`}
+          title="Delete task"
+        >
+          <Trash2 size={15} strokeWidth={1.9} />
         </button>
       </div>
-    </div>
+    </article>
   );
 }
 

@@ -1,17 +1,31 @@
 import TaskCard from './TaskCard';
+import EmptyState from './EmptyState';
 
-function TaskList({ tasks, title }) {
+function TaskList({
+  tasks,
+  title,
+  emptyState,
+  showReopenLabel = false,
+}) {
   return (
     <section className="task-list-section">
-      {title && <h2>{title}</h2>}
+      {title && <h2 className="task-list-heading">{title}</h2>}
 
-      {/* TODO: Add a proper empty state component when tasks.length === 0 */}
       {tasks.length === 0 ? (
-        <p className="placeholder-text">No tasks found.</p>
+        emptyState || (
+          <EmptyState
+            title="No tasks yet"
+            description="Create your first academic task to start tracking deadlines and progress."
+          />
+        )
       ) : (
         <div className="task-list">
           {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              showReopenLabel={showReopenLabel}
+            />
           ))}
         </div>
       )}
