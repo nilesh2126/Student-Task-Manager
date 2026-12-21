@@ -92,25 +92,25 @@ function Dashboard() {
           <div className="editorial-stats">
             <StatCard
               variant="accent"
-              label="Pending Workload"
+              label="Completion Percentage"
+              value={`${stats.completionRate}%`}
+              helperText={`${stats.completed} of ${stats.total} tasks completed`}
+            />
+            <StatCard
+              label="Pending Tasks"
               value={stats.pending}
               helperText={
                 stats.dueToday > 0
                   ? `${stats.dueToday} due today`
                   : stats.pending === 0
                     ? 'All caught up'
-                    : 'Active across categories'
+                    : 'Remaining to complete'
               }
             />
             <StatCard
-              label="Total Tasks"
-              value={stats.total}
-              helperText="Stored in workspace"
-            />
-            <StatCard
-              label="Completed"
+              label="Completed Tasks"
               value={stats.completed}
-              helperText={`${stats.completionRate}% overall rate`}
+              helperText={`Out of ${stats.total} total tasks`}
             />
           </div>
 
