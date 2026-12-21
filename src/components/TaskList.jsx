@@ -6,6 +6,7 @@ function TaskList({
   title,
   emptyState,
   showReopenLabel = false,
+  hideRoutinePending = false,
 }) {
   return (
     <section className="task-list-section">
@@ -25,6 +26,7 @@ function TaskList({
               key={task.id}
               task={task}
               showReopenLabel={showReopenLabel}
+              hideRoutinePending={hideRoutinePending}
             />
           ))}
         </div>

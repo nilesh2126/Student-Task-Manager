@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 
-function StatusBadge({ status, overdue = false }) {
+function StatusBadge({ status, overdue = false, dueToday = false, hidePending = false }) {
   if (status === 'completed') {
     return (
       <span className="status-badge status-completed">
@@ -17,6 +17,19 @@ function StatusBadge({ status, overdue = false }) {
         Overdue
       </span>
     );
+  }
+
+  if (dueToday) {
+    return (
+      <span className="status-badge status-due-today">
+        <Clock size={12} strokeWidth={2.2} />
+        Due Today
+      </span>
+    );
+  }
+
+  if (hidePending) {
+    return null;
   }
 
   return (

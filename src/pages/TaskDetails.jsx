@@ -21,6 +21,7 @@ import {
   formatShortDate,
   getLocalTodayISO,
   getRelativeDueLabel,
+  isTaskDueToday,
   isTaskOverdue,
 } from '../utils/taskHelpers';
 
@@ -65,6 +66,7 @@ function TaskDetails() {
   const todayISO = getLocalTodayISO();
   const isCompleted = task.status === 'completed';
   const overdue = isTaskOverdue(task, todayISO);
+  const dueToday = isTaskDueToday(task, todayISO);
   const relativeDue = getRelativeDueLabel(task, todayISO);
 
   const handleToggleStatus = () => {
@@ -125,7 +127,7 @@ function TaskDetails() {
           ) : (
             <>
               <div className="details-badges">
-                <StatusBadge status={task.status} overdue={overdue} />
+                <StatusBadge status={task.status} overdue={overdue} dueToday={dueToday} />
                 <CategoryBadge category={task.category} />
                 <PriorityBadge priority={task.priority} />
               </div>

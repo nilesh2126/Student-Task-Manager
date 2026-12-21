@@ -1,13 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
   CheckSquare,
+  Clock,
   ListTodo,
   Plus,
+  Search,
+  SearchX,
+  X,
 } from 'lucide-react';
 import { useTasks } from '../context/TaskContext';
+import { TASK_CATEGORIES, TASK_PRIORITIES } from '../data/sampleTasks';
 import StatCard from '../components/StatCard';
 import TaskList from '../components/TaskList';
 import EmptyState from '../components/EmptyState';
@@ -27,6 +32,10 @@ function Dashboard() {
   const greeting = getGreeting(now);
   const formattedToday = formatLongDate(now);
 
+  const [quickSearch, setQuickSearch] = useState('');
+  const [quickCategory, setQuickCategory] = useState('All');
+  const [quickPriority, setQuickPriority] = useState('All');
+
   const stats = useMemo(() => computeTaskStats(tasks, todayISO), [tasks, todayISO]);
 
   const overdueTasks = useMemo(
@@ -34,19 +43,39 @@ function Dashboard() {
     [tasks, todayISO]
   );
 
+  const hasQuickFilters =
+    quickSearch.trim() !== '' || quickCategory !== 'All' || quickPriority !== 'All';
+
   const upcomingTasks = useMemo(() => {
-    const pendingNonOverdue = tasks.filter(
-      (task) => task.status === 'pending' && !isTaskOverdue(task, todayISO)
-    );
-    return sortTasksByDueDate(pendingNonOverdue, 'asc').slice(0, 5);
-  }, [tasks, todayISO]);
+    const query = quickSearch.trim().toLowerCase();
+    const pendingNonOverdue = tasks.filter((task) => {
+      if (task.status !== 'pending' || isTaskOverdue(task, todayISO)) {
+        return false;
+      }
+      if (quickCategory !== 'All' && task.category !== quickCategory) {
+        return false;
+      }
+      if (quickPriority !== 'All' && (task.priority || 'Medium') !== quickPriority) {
+        return false;
+      }
+      if (query) {
+        const titleMatch = task.title.toLowerCase().includes(query);
+        const descMatch = (task.description || '').toLowerCase().includes(query);
+        return titleMatch || descMatch;
+      }
+      return true;
+    });
+    const sorted = sortTasksByDueDate(pendingNonOverdue, 'asc');
+    return hasQuickFilters ? sorted : sorted.slice(0, 5);
+  }, [tasks, todayISO, quickSearch, quickCategory, quickPriority, hasQuickFilters]);
 
   const recentTasks = useMemo(() => tasks.slice(0, 4), [tasks]);
 
-  const maxCategoryCount = useMemo(
-    () => Math.max(1, ...stats.byCategory.map((item) => item.total)),
-    [stats.byCategory]
-  );
+  const resetQuickFilters = () => {
+    setQuickSearch('');
+    setQuickCategory('All');
+    setQuickPriority('All');
+  };
 
   return (
     <div className="page-container">
@@ -56,12 +85,12 @@ function Dashboard() {
           <h1 className="page-title">{greeting}.</h1>
           <p className="page-subtitle">
             {stats.pending === 0 && stats.total > 0
-              ? 'Everything in your workspace is complete. Stay ahead by planning your next milestone.'
+              ? 'Everything in your workspace is complete. Plan your next milestone when ready.'
               : stats.overdue > 0
-                ? `You have ${stats.overdue} overdue ${stats.overdue === 1 ? 'task' : 'tasks'} and ${stats.pending} pending overall.`
+                ? `${stats.overdue} overdue ${stats.overdue === 1 ? 'task needs' : 'tasks need'} attention and ${stats.pending} pending overall.`
                 : stats.dueToday > 0
                   ? `${stats.dueToday} ${stats.dueToday === 1 ? 'deadline is' : 'deadlines are'} due today. Keep your focus clear.`
-                  : `You have ${stats.pending} active ${stats.pending === 1 ? 'task' : 'tasks'} queued across your semester.`}
+                  : `${stats.pending} active ${stats.pending === 1 ? 'task' : 'tasks'} queued across your semester.`}
           </p>
         </div>
 
@@ -94,7 +123,8 @@ function Dashboard() {
               variant="accent"
               label="Completion Percentage"
               value={`${stats.completionRate}%`}
-              helperText={`${stats.completed} of ${stats.total} tasks completed`}
+              helperText={`${stats.completed} of ${stats.total} tasks complete`}
+              to="/completed"
             />
             <StatCard
               label="Pending Tasks"
@@ -104,13 +134,15 @@ function Dashboard() {
                   ? `${stats.dueToday} due today`
                   : stats.pending === 0
                     ? 'All caught up'
-                    : 'Remaining to complete'
+                    : 'Remaining to finish'
               }
+              to="/tasks?status=pending"
             />
             <StatCard
               label="Completed Tasks"
               value={stats.completed}
-              helperText={`Out of ${stats.total} total tasks`}
+              helperText={`Out of ${stats.total} total`}
+              to="/completed"
             />
           </div>
 
@@ -127,7 +159,7 @@ function Dashboard() {
                   View all <ArrowRight size={14} />
                 </Link>
               </div>
-              <TaskList tasks={overdueTasks.slice(0, 3)} />
+              <TaskList tasks={overdueTasks.slice(0, 3)} hideRoutinePending />
             </section>
           )}
 
@@ -137,28 +169,118 @@ function Dashboard() {
                 Upcoming Deadlines
                 <span className="section-count">{upcomingTasks.length}</span>
               </h2>
-              <Link to="/tasks" className="text-link">
-                All tasks <ArrowRight size={14} />
+              <Link to="/tasks?status=pending" className="text-link">
+                All pending <ArrowRight size={14} />
               </Link>
             </div>
+
+            <div className="quick-filter-bar" aria-label="Filter upcoming deadlines">
+              <div className="quick-filter-top">
+                <div className="search-field">
+                  <Search size={14} className="search-field-icon" aria-hidden="true" />
+                  <input
+                    type="search"
+                    className="search-input search-input-compact"
+                    value={quickSearch}
+                    onChange={(e) => setQuickSearch(e.target.value)}
+                    placeholder="Filter upcoming tasks..."
+                    aria-label="Filter upcoming tasks by title or description"
+                  />
+                  {quickSearch && (
+                    <button
+                      type="button"
+                      className="search-clear-btn"
+                      onClick={() => setQuickSearch('')}
+                      aria-label="Clear search"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  className="control-select control-select-compact"
+                  value={quickPriority}
+                  onChange={(e) => setQuickPriority(e.target.value)}
+                  aria-label="Filter upcoming tasks by priority"
+                >
+                  <option value="All">All Priorities</option>
+                  {TASK_PRIORITIES.map((priority) => (
+                    <option key={priority} value={priority}>
+                      {priority}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="quick-filter-pills">
+                <button
+                  type="button"
+                  className={`filter-pill filter-pill-sm${quickCategory === 'All' ? ' is-active' : ''}`}
+                  onClick={() => setQuickCategory('All')}
+                  aria-pressed={quickCategory === 'All'}
+                >
+                  All
+                </button>
+                {TASK_CATEGORIES.map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    className={`filter-pill filter-pill-sm${quickCategory === category ? ' is-active' : ''}`}
+                    onClick={() => setQuickCategory(category)}
+                    aria-pressed={quickCategory === category}
+                  >
+                    {category}
+                  </button>
+                ))}
+                {hasQuickFilters && (
+                  <button
+                    type="button"
+                    className="filter-reset-inline"
+                    onClick={resetQuickFilters}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+
             <TaskList
               tasks={upcomingTasks}
+              hideRoutinePending
               emptyState={
-                <EmptyState
-                  icon={CheckSquare}
-                  title="No upcoming pending deadlines"
-                  description={
-                    stats.total === 0
-                      ? 'Add your first assignment, exam, or project to organize your week.'
-                      : 'Every upcoming task is either finished or overdue. You are clear ahead.'
-                  }
-                  action={
-                    <Link to="/add-task" className="btn btn-primary btn-sm">
-                      <Plus size={14} />
-                      Add Task
-                    </Link>
-                  }
-                />
+                hasQuickFilters ? (
+                  <EmptyState
+                    icon={SearchX}
+                    title="No upcoming tasks match"
+                    description="Try clearing your search or selecting another category or priority."
+                    action={
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={resetQuickFilters}
+                      >
+                        Reset Filters
+                      </button>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={CheckSquare}
+                    title="No upcoming pending deadlines"
+                    description={
+                      stats.total === 0
+                        ? 'Add your first assignment, exam, or project to organize your week.'
+                        : 'Every upcoming task is either finished or overdue. You are clear ahead.'
+                    }
+                    action={
+                      <Link to="/add-task" className="btn btn-primary btn-sm">
+                        <Plus size={14} />
+                        New Task
+                      </Link>
+                    }
+                  />
+                )
               }
             />
           </section>
@@ -168,7 +290,7 @@ function Dashboard() {
               <div className="section-header">
                 <h2 className="section-title">Recent Entries</h2>
                 <Link to="/tasks" className="text-link">
-                  Browse archive <ArrowRight size={14} />
+                  Browse all <ArrowRight size={14} />
                 </Link>
               </div>
               <TaskList tasks={recentTasks} />
@@ -177,7 +299,7 @@ function Dashboard() {
         </div>
 
         <aside className="dashboard-aside" aria-label="Productivity insights">
-          <section className="insights-panel">
+          <section className="insights-panel insights-compact">
             <div className="insights-top">
               <div>
                 <div className="insights-eyebrow">Completion Progress</div>
@@ -186,6 +308,9 @@ function Dashboard() {
                   <span>%</span>
                 </div>
               </div>
+              <span className="insights-ratio">
+                {stats.completed}/{stats.total} done
+              </span>
             </div>
 
             <div
@@ -202,79 +327,91 @@ function Dashboard() {
               />
             </div>
 
-            <p className="insights-caption">
-              {stats.completed} of {stats.total}{' '}
-              {stats.total === 1 ? 'task' : 'tasks'} marked complete in your local workspace.
-            </p>
-
             <div className="insights-metrics">
-              <div className="insight-mini">
+              <Link
+                to="/tasks?status=pending&priority=High"
+                className="insight-mini is-link"
+                title="View high priority pending tasks"
+              >
                 <span className="insight-mini-label">High priority</span>
-                <Link
-                  to="/tasks?status=pending&priority=High"
+                <span
                   className={`insight-mini-value${stats.highPriority > 0 ? ' is-alert' : ''}`}
                 >
                   {stats.highPriority}
-                </Link>
-              </div>
-              <div className="insight-mini">
+                </span>
+              </Link>
+              <Link
+                to="/tasks?status=overdue"
+                className="insight-mini is-link"
+                title="View overdue tasks"
+              >
                 <span className="insight-mini-label">Overdue</span>
                 <span
                   className={`insight-mini-value${stats.overdue > 0 ? ' is-alert' : ''}`}
                 >
                   {stats.overdue}
                 </span>
-              </div>
+              </Link>
             </div>
           </section>
 
-          <section className="aside-panel">
-            <h2 className="aside-panel-title">Workload by Category</h2>
+          <section className="aside-panel aside-compact">
+            <div className="aside-panel-head">
+              <h2 className="aside-panel-title">Progress by Category</h2>
+              <span className="aside-panel-hint">Completed</span>
+            </div>
             <div className="category-breakdown">
-              {stats.byCategory.map(({ category, total, pending }) => (
-                <div key={category} className="cat-row">
-                  <div className="cat-row-head">
-                    <Link
-                      to={`/tasks?category=${encodeURIComponent(category)}`}
-                      className="cat-row-name"
-                    >
-                      {category}
-                    </Link>
-                    <span className="cat-row-count">
-                      {pending} open / {total}
-                    </span>
-                  </div>
-                  <div className="cat-bar-track">
-                    <div
-                      className="cat-bar-fill"
-                      style={{ width: `${total === 0 ? 0 : (total / maxCategoryCount) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+              {stats.byCategory.map(({ category, total, completed }) => {
+                const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
+                const key = category.toLowerCase();
+                return (
+                  <Link
+                    key={category}
+                    to={`/tasks?category=${encodeURIComponent(category)}`}
+                    className="cat-row is-link"
+                    title={`Filter ${category} tasks`}
+                  >
+                    <div className="cat-row-head">
+                      <span className="cat-row-name">
+                        <span className={`category-dot category-dot-${key}`} aria-hidden="true" />
+                        {category}
+                      </span>
+                      <span className="cat-row-count">
+                        {completed}/{total} done
+                      </span>
+                    </div>
+                    <div className="cat-bar-track">
+                      <div
+                        className={`cat-bar-fill cat-bar-${key}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </section>
 
-          <section className="aside-panel">
+          <section className="aside-panel aside-compact">
             <h2 className="aside-panel-title">Quick Actions</h2>
             <div className="quick-actions-list">
-              <Link to="/add-task" className="quick-action-row">
+              <Link to="/tasks" className="quick-action-row">
                 <span className="quick-action-row-left">
-                  <Plus size={16} />
-                  Create a new task
+                  <ListTodo size={15} />
+                  View all tasks
                 </span>
                 <ArrowRight size={14} />
               </Link>
-              <Link to="/tasks" className="quick-action-row">
+              <Link to="/tasks?status=pending" className="quick-action-row">
                 <span className="quick-action-row-left">
-                  <ListTodo size={16} />
-                  View all tasks
+                  <Clock size={15} />
+                  Review pending tasks
                 </span>
                 <ArrowRight size={14} />
               </Link>
               <Link to="/completed" className="quick-action-row">
                 <span className="quick-action-row-left">
-                  <CheckSquare size={16} />
+                  <CheckSquare size={15} />
                   View completed tasks
                 </span>
                 <ArrowRight size={14} />
